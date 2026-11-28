@@ -1,0 +1,6 @@
+{
+  "appId": "es.alexvillar.fitnessapp",
+  "appName": "Fitness App",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}

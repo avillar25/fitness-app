@@ -1,0 +1,10 @@
+node_modules/
+*.apk
+.DS_Store
+# Se genera en cada compilación a partir de src/
+www/
+live.html
+
+# Claves de firma: nunca en el repositorio
+*.jks
+*.keystore
