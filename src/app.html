@@ -13,6 +13,11 @@ body{margin:0;padding:0}img{max-width:100%}
 @font-face{font-family:'Space Grotesk';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2')}
 @font-face{font-family:'Space Grotesk';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2')}
 @font-face{font-family:'Space Grotesk';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2')}
+.exsec.card{display:flex;flex-direction:row;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.exsec .chev{font-size:18px;color:var(--muted)}
+.exrow{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line)}
+.exrow .exname{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;background:none;border:0;padding:6px 0;font:inherit;font-weight:600;color:var(--ink);text-align:left;cursor:pointer}
+.exrow .exname>span{font-weight:400}
 </style>
 </head><body>
 <style>
@@ -2187,12 +2192,12 @@ function renderExInfo(){
 const ICON_I='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>';
 
 /* ---------- Ajustes ---------- */
-function openSettings(){UI.exEdit=JSON.parse(JSON.stringify(S.settings.exercises));UI.sheet='settings';UI.confirm=null;render();toTop()}
+function openSettings(){UI.exOpen=null;UI.exEdit=JSON.parse(JSON.stringify(S.settings.exercises));UI.sheet='settings';UI.confirm=null;render();toTop()}
 function renderSettingsSheet(){
  const ex=UI.exEdit;
  return `<div class="viewhead"><button class="iconbtn" data-act="closeSheet" aria-label="Volver">${BACK}</button><h2 class="grow">Ajustes</h2></div>
- <div class="eyebrow">Tus ejercicios, en el orden en que los haces</div>
- ${ex.map((e,i)=>`<div class="card">
+ <button class="card exsec" data-act="exSec" aria-expanded="${!!UI.exSec}"><span class="grow" style="display:flex;flex-direction:column;gap:2px"><b>Tus ejercicios</b><span class="small muted">${ex.length} ejercicios · toca para ${UI.exSec?'plegar':'cambiarlos'}</span></span><span class="chev" aria-hidden="true">${UI.exSec?'▴':'▾'}</span></button>
+ ${UI.exSec?`${ex.map((e,i)=>UI.exOpen!==i?`<div class="exrow"><div class="ex-n num">${i+1}</div><button class="grow exname" data-act="exOpen" data-i="${i}" aria-label="Editar ${esc(e.name)}">${esc(e.name)}<span class="small muted">${esc(TYPES[e.type]||'')} · ${e.rest} s</span></button><button class="btn sm" data-act="exMove" data-i="${i}" data-d="-1" ${i===0?'disabled':''} aria-label="Subir">↑</button><button class="btn sm" data-act="exMove" data-i="${i}" data-d="1" ${i===ex.length-1?'disabled':''} aria-label="Bajar">↓</button></div>`:`<div class="card">
   <div class="row" style="flex-wrap:nowrap"><div class="ex-n num">${i+1}</div><input class="txt grow" id="ee-n-${i}" data-bind="ee:${i}:name" value="${esc(e.name)}" aria-label="Nombre">
    <button class="btn sm" data-act="exMove" data-i="${i}" data-d="-1" ${i===0?'disabled':''} aria-label="Subir">↑</button><button class="btn sm" data-act="exMove" data-i="${i}" data-d="1" ${i===ex.length-1?'disabled':''} aria-label="Bajar">↓</button></div>
   <div class="grid2"><div class="field"><label for="ee-t-${i}">Tipo</label><select id="ee-t-${i}" class="txt" data-bind="ee:${i}:type">${Object.entries(TYPES).map(([k,l])=>`<option value="${k}"${e.type===k?' selected':''}>${l}</option>`).join('')}</select></div>
@@ -2203,10 +2208,10 @@ function renderSettingsSheet(){
   ${e.type==='agarre'?`<label class="row small"><input type="checkbox" id="ee-nl-${i}" data-bind="ee:${i}:noLevel" ${e.noLevel?'checked':''}> El aparato no tiene niveles de resistencia</label>`:''}
   <label class="row small"><input type="checkbox" id="ee-s-${i}" data-bind="ee:${i}:sides" ${e.sides?'checked':''}> Apuntar brazo derecho e izquierdo por separado</label>
   <div class="field"><span class="flabel">Zonas · toca para cambiar: principal → secundaria → nada</span><div class="chips">${Object.entries(ZONES).map(([k,l])=>{const st=e.prim.includes(k)?'p':e.sec.includes(k)?'s':'';return `<button class="chip${st==='s'?' sec':''}" data-act="exZone" data-i="${i}" data-z="${k}" aria-pressed="${st==='p'}">${l}${st==='s'?' ·2ª':''}</button>`}).join('')}</div></div>
-  <div class="row"><span class="grow"></span><button class="btn sm danger" data-act="exDel" data-i="${i}">${UI.confirm==='ex'+i?'¿Seguro? Toca otra vez':'Quitar'}</button></div>
+  <div class="row"><button class="btn sm" data-act="exOpen" data-i="${i}">Plegar</button><span class="grow"></span><button class="btn sm danger" data-act="exDel" data-i="${i}">${UI.confirm==='ex'+i?'¿Seguro? Toca otra vez':'Quitar'}</button></div>
  </div>`).join('')}
  <button class="btn wide" data-act="exAdd">+ Añadir ejercicio (lista de ejercicios típicos)</button>
- <button class="btn primary wide" data-act="exSave">Guardar cambios</button>
+ <button class="btn primary wide" data-act="exSave">Guardar cambios</button>`:''}
  ${gearCfg()}
  ${routinesCfg()}
  <div class="hr"></div>
@@ -2400,9 +2405,11 @@ const ACT={
  prevDel:t=>{Prev.del(UI.date,t.dataset.id);render()},
  prevClear:()=>{const old=Prev.list(UI.date);Prev.clear(UI.date);render();toast('Previsualización descartada',()=>{old.forEach(m=>Prev.add(m));render()})},
  prevCommit:()=>{const l=Prev.list(UI.date);l.forEach((m,i)=>{const o=Object.assign({},m);delete o.pid;o.t=Date.now()+i;Store.put('meals',uid('m'),o)});Prev.clear(UI.date);render();toast(l.length===1?'Apuntado':'Apuntados '+l.length+' alimentos')},
- exMove:t=>{const i=+t.dataset.i,d=+t.dataset.d,a=UI.exEdit;const j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];UI.confirm=null;render()},
+ exSec:()=>{UI.exSec=!UI.exSec;UI.exOpen=null;render()},
+ exOpen:t=>{const i=+t.dataset.i;UI.exOpen=UI.exOpen===i?null:i;UI.confirm=null;render()},
+ exMove:t=>{const i=+t.dataset.i,d=+t.dataset.d,a=UI.exEdit;const j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];if(UI.exOpen===i)UI.exOpen=j;else if(UI.exOpen===j)UI.exOpen=i;UI.confirm=null;render()},
  exZone:t=>{const e=UI.exEdit[+t.dataset.i],k=t.dataset.z;if(e.prim.includes(k)){e.prim=e.prim.filter(x=>x!==k);e.sec.push(k)}else if(e.sec.includes(k)){e.sec=e.sec.filter(x=>x!==k)}else e.prim.push(k);render()},
- exDel:t=>{const i=+t.dataset.i;if(UI.confirm!=='ex'+i){UI.confirm='ex'+i;render();return}UI.exEdit.splice(i,1);UI.confirm=null;render()},
+ exDel:t=>{const i=+t.dataset.i;if(UI.confirm!=='ex'+i){UI.confirm='ex'+i;render();return}UI.exEdit.splice(i,1);UI.confirm=null;UI.exOpen=null;render()},
  exAdd:()=>openPicker('routine'),
  exSave:()=>{const used=new Set([...UI.exEdit.filter(e=>e.id).map(e=>e.id),...S.settings.exercises.map(e=>e.id)]);for(const d in S.workouts)daySets(d).forEach(s=>used.add(s.ex));UI.exEdit.forEach(e=>{e.name=(e.name||'').trim()||'Ejercicio';if(!e.id){let b=slug(e.name),id=b,n=2;while(used.has(id))id=b+'_'+n++;e.id=id;used.add(id)}e.rest=Math.max(10,Math.round(num(e.rest))||60)});
   S.settings.exercises=UI.exEdit;saveSettingsSoon();closeSheet();lastY=null;toast('Ejercicios guardados')},

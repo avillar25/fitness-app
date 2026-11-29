@@ -2,6 +2,9 @@
 
 <!-- La versión más nueva arriba. Cambios pequeños: 1.2, 1.3…  Cambios gordos: 2.0 -->
 
+## v2.2 — 29/11/2026
+- Ajustes más cortos: «Tus ejercicios» va plegado. Al abrirlo ves la lista compacta (nombre, tipo y descanso, con ↑ ↓ para ordenar) y tocas un ejercicio para editarlo.
+
 ## v2.1 — 29/11/2026
 - Quitada la conexión con Strava de Ajustes: Strava solo deja usar su API a los suscriptores de pago. Para apuntar una salida sigue funcionando leer la captura de Strava en Cardio.
 
