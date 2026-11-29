@@ -2224,7 +2224,7 @@ function renderSettingsSheet(){
  <div class="eyebrow">App</div>
  ${themeCard()}
  ${remCard()}
- ${stravaCard()}
+ ${stv().refresh?stravaCard():''}
  ${versionCard()}`;
 }
 function exportCSV(){

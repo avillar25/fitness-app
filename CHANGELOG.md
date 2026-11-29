@@ -2,6 +2,9 @@
 
 <!-- La versión más nueva arriba. Cambios pequeños: 1.2, 1.3…  Cambios gordos: 2.0 -->
 
+## v2.1 — 29/11/2026
+- Quitada la conexión con Strava de Ajustes: Strava solo deja usar su API a los suscriptores de pago. Para apuntar una salida sigue funcionando leer la captura de Strava en Cardio.
+
 ## v2.0 — 29/11/2026
 - Código de barras: en «Añadir comida» toca «Código de barras», apunta al paquete y busca el producto en Open Food Facts (gratis). Si ya lo tienes en la despensa, va directo a apuntarlo. Si no encuentra el producto, el código se guarda con lo que metas para la próxima vez.
 - Strava: importa solas tus salidas en bici de los últimos 14 días al abrir la app. Usa la API gratuita (sin Premium): crea tu «aplicación» en strava.com/settings/api y conéctala en Ajustes.
