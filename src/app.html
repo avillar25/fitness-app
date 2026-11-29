@@ -18,6 +18,7 @@ body{margin:0;padding:0}img{max-width:100%}
 .exrow{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line)}
 .exrow .exname{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;background:none;border:0;padding:6px 0;font:inherit;font-weight:600;color:var(--ink);text-align:left;cursor:pointer}
 .exrow .exname>span{font-weight:400}
+.iconbtn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 </style>
 </head><body>
 <style>
@@ -632,7 +633,7 @@ function dateNav(){
  const lab=UI.date===today()?'hoy':(UI.date===addDays(today(),-1)?'ayer':fmtDay(UI.date));
  return `<div class="datenav"><button data-act="day" data-n="-1" aria-label="Día anterior"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><div class="d num">${lab}</div><button data-act="day" data-n="1" aria-label="Día siguiente" ${UI.date>=today()?'disabled':''}><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button></div>`;
 }
-function render(){applyTheme();
+function render(){applyTheme();{const g=document.querySelector('.iconbtn[data-act=openSettings]');if(g){g.setAttribute('aria-pressed',UI.sheet==='settings');g.setAttribute('aria-label',UI.sheet==='settings'?'Cerrar ajustes':'Ajustes')}}
  document.querySelectorAll('.tabs3 button').forEach(b=>b.setAttribute('aria-current',!UI.sheet&&b.dataset.tab===UI.tab?'page':'false'));
  const m=$('#main');
  if(UI.sheet){m.innerHTML=UI.sheet==='food'?renderFoodSheet():UI.sheet==='picker'?renderPicker():UI.sheet==='exinfo'?renderExInfo():renderSettingsSheet();return}
@@ -2316,7 +2317,7 @@ const ACT={
   else{const id=uid('f');Store.put('foods',id,o);UI.fs.mode='add';UI.fs.foodId=id;UI.fs.portion='';UI.fs.serv='1';UI.fs.grams='';UI.fs.qmode=o.portion?'rac':'g';render();toTop()}},
  delFood:()=>{if(UI.confirm!=='food'){UI.confirm='food';render();return}Store.del('foods',UI.fs.editId);UI.confirm=null;UI.fs.mode='list';render();toast('Alimento borrado. Las comidas ya apuntadas se mantienen.')},
  closeSheet:()=>closeSheet(),
- openSettings:()=>openSettings(),
+ openSettings:()=>{if(UI.sheet==='settings')closeSheet();else openSettings()},
  goal:t=>{S.settings.goal=t.dataset.g;saveSettingsSoon();render()},
  saveWeight:()=>{const kg=num(UI.wDraft||($('#wd')&&$('#wd').value));if(!(kg>25&&kg<300))return toast('Pon tu peso en kg');Store.put('weights',today(),{date:today(),kg:kg});UI.wDraft='';render();toast('Peso guardado')},
  aiReview:()=>aiReview(),

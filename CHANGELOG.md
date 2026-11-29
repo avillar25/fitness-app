@@ -2,6 +2,9 @@
 
 <!-- La versión más nueva arriba. Cambios pequeños: 1.2, 1.3…  Cambios gordos: 2.0 -->
 
+## v2.3 — 29/11/2026
+- El botón de Ajustes (la rueda) también los cierra: tócalo otra vez para volver a donde estabas. Mientras están abiertos, la rueda se ve marcada.
+
 ## v2.2 — 29/11/2026
 - Ajustes más cortos: «Tus ejercicios» va plegado. Al abrirlo ves la lista compacta (nombre, tipo y descanso, con ↑ ↓ para ordenar) y tocas un ejercicio para editarlo.
 
