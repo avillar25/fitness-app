@@ -636,7 +636,7 @@ function dateNav(){
 function render(){applyTheme();{const g=document.querySelector('.iconbtn[data-act=openSettings]');if(g){g.setAttribute('aria-pressed',UI.sheet==='settings');g.setAttribute('aria-label',UI.sheet==='settings'?'Cerrar ajustes':'Ajustes')}}
  document.querySelectorAll('.tabs3 button').forEach(b=>b.setAttribute('aria-current',!UI.sheet&&b.dataset.tab===UI.tab?'page':'false'));
  const m=$('#main');
- if(UI.sheet){m.innerHTML=UI.sheet==='food'?renderFoodSheet():UI.sheet==='picker'?renderPicker():UI.sheet==='exinfo'?renderExInfo():renderSettingsSheet();return}
+ if(UI.sheet){m.innerHTML=UI.sheet==='food'?renderFoodSheet():UI.sheet==='picker'?renderPicker():UI.sheet==='exinfo'?renderExInfo():UI.sheet==='import'?renderImport():renderSettingsSheet();return}
  if(UI.tab==='hoy'){m.innerHTML=renderHoy();return}
  const v=UI.view[UI.tab];
  let h=`<div class="subbar"><div class="seg" role="group" aria-label="Vista">${VIEWS[UI.tab].map(([k,l])=>`<button data-act="view" data-v="${k}" aria-pressed="${v===k}">${l}</button>`).join('')}</div>${v==='hoy'?dateNav():''}</div>`;
@@ -988,7 +988,7 @@ function renderComida(){
   ${qualityLine(d)}
   ${tg?`<div class="small muted">Objetivo: ${GOALS[S.settings.goal].toLowerCase()}. Lo más importante para ganar músculo es llegar a la proteína.</div>`:`<div class="note small row"><span class="grow">Para ver cuántas calorías y proteína te tocan, pon tu peso y altura.</span><button class="btn sm" data-act="view" data-v="perfil">Peso y altura</button></div>`}
  </section>
- <button class="btn primary wide" data-act="openFood"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Añadir comida</button>`+usualCard(d)+prevCard(d)+helpCard(d);
+ <div class="row" style="flex-wrap:nowrap"><button class="btn primary" style="flex:1.6 1 0;min-width:0" data-act="openFood"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Añadir comida</button><button class="btn" style="flex:1 1 0;min-width:0" data-act="openImport"><svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></svg>Pegar de Claude</button></div>`+usualCard(d)+prevCard(d)+helpCard(d);
  const ms=dayMeals(d);
  const prev=addDays(d,-1),pm=dayMeals(prev);const repK=Object.keys(MEALS).filter(k=>pm.some(([,m])=>(m.meal||'otro')===k));
  if(repK.length)h+=`<div class="field"><span class="flabel">Repetir lo de ayer</span><div class="chips">${repK.map(k=>`<button class="chip" data-act="repeatMeal" data-m="${k}">↻ ${MEALS[k]}</button>`).join('')}</div></div>`;
@@ -2255,6 +2255,9 @@ function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</spa
 
 /* ---------- Acciones ---------- */
 const ACT={
+ openImport:()=>{UI.sheet='import';render();toTop()},
+ impPaste:async()=>{try{const t=await navigator.clipboard.readText();if(!t){toast('El portapapeles está vacío');return}UI.imp=t;render()}catch(e){toast('No puedo leer el portapapeles: mantén pulsado el cuadro y elige Pegar');const el=$('#impTxt');if(el)el.focus()}},
+ impDo:t=>impDo(t&&t.dataset&&t.dataset.prev==='1'),
  barcode:()=>scanBarcode(),
  stravaConnect:()=>stravaConnect(),
  stravaImport:()=>stravaImport(true),
@@ -2423,6 +2426,7 @@ const ACT={
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||t.disabled)return;const f=ACT[t.dataset.act];if(f){e.preventDefault();const r=t.getBoundingClientRect();lastY=(window.scrollY||0)+r.bottom+8;f(t,e)}});
 
 const BIND={
+ imp:el=>{UI.imp=el.value;clearTimeout(UI.impT);UI.impT=setTimeout(()=>{const pos=el.selectionStart;render();const n=$('#impTxt');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}},400)},
  stv:(el,[k])=>{stv()[k]=el.value.trim();saveSettingsSoon()},
  remTime:(el,[k])=>{const r=S.settings.rem=Object.assign({},remCfg(),S.settings.rem);r[k]=Object.assign({},r[k],{time:el.value||remCfg()[k].time});saveSettingsSoon();syncRemindersSoon()},
  draft:(el,[id,f])=>{const ex=exById(id);draftFor(ex)[f]=el.value},
@@ -2466,6 +2470,43 @@ document.addEventListener('paste',e=>{const it=[...((e.clipboardData&&e.clipboar
  if(UI.sheet==='food'&&UI.fs&&UI.fs.nf&&(UI.fs.mode==='new'||UI.fs.mode==='edit')){UI.scanKind='food';e.preventDefault();onImage(it.getAsFile())}
  else if(!UI.sheet&&UI.tab==='bici'&&UI.view.bici==='hoy'){UI.scanKind='ride';e.preventDefault();onImage(it.getAsFile())}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&UI.sheet)closeSheet()});
+
+/* ---------- Pegar desde Claude: comidas preparadas en el chat ---------- */
+function impParse(txt){
+ const t=String(txt||'');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<=a)return{err:''};
+ let j;try{j=JSON.parse(t.slice(a,b+1).replace(/[“”]/g,'"'))}catch(e){return{err:'El texto no está completo. Copia el bloque entero que te he dado en el chat.'}}
+ if(!j||!j.fitapp||!Array.isArray(j.items)||!j.items.length)return{err:'Esto no parece un bloque de comidas de Claude.'};
+ const byName={};Object.entries(S.foods).forEach(([id,f])=>{byName[norm(f.name).trim()]=id});
+ const items=[];for(const it of j.items){const fd=it.food||{};const name=String(fd.name||it.name||'').trim();if(!name)continue;
+  const date=/^\d{4}-\d{2}-\d{2}$/.test(it.date||j.date||'')?(it.date||j.date):today();
+  const meal=MEALS[it.meal]?it.meal:defMeal();
+  const id=byName[norm(name).trim()]||null;const f=id?S.foods[id]:{name,kcal:+fd.kcal||0,p:+fd.p||0,c:+fd.c||0,f:+fd.f||0,sug:fd.sug==null?null:+fd.sug,fib:fd.fib==null?null:+fd.fib,salt:fd.salt==null?null:+fd.salt,portion:+fd.portion>0?+fd.portion:null,unit:fd.unit==='ml'?'ml':'g',tags:Array.isArray(fd.tags)?fd.tags:null,approx:fd.approx!==false,date:today()};
+  const serv=+it.serv>0?+it.serv:null;const grams=+it.grams>0?+it.grams:serv&&+f.portion>0?serv*f.portion:0;if(!(grams>0))continue;
+  items.push({id,f,date,meal,grams,serv,note:it.note||''})}
+ if(!items.length)return{err:'No hay comidas que apuntar en el bloque.'};
+ return{items,times:j.times&&typeof j.times==='object'?j.times:{},date:j.date}}
+function renderImport(){const r=impParse(UI.imp);
+ let body='';
+ if(r.items){const tot=r.items.reduce((a,x)=>{const k=x.grams/100;a.kcal+=x.f.kcal*k;a.p+=x.f.p*k;a.c+=x.f.c*k;a.f+=x.f.f*k;return a},{kcal:0,p:0,c:0,f:0});
+  const days=[...new Set(r.items.map(x=>x.date))];
+  body=`<section class="card"><div class="row between"><h3>${days.length===1?(days[0]===today()?'Hoy':parseD(days[0]).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})):days.length+' días'}</h3><span class="small muted num">${fmt(Math.round(tot.kcal))} kcal</span></div>
+  <div class="small muted num">Proteína ${fmt(Math.round(tot.p))} g · Hidratos ${fmt(Math.round(tot.c))} g · Grasa ${fmt(Math.round(tot.f))} g</div>
+  <div class="list">${r.items.map(x=>`<div class="li"><div class="grow"><b>${esc(x.f.name)}</b> <span class="muted small num">${MEALS[x.meal]} · ${x.serv?servLabelF(x.serv,x.f):fmt(x.grams)+' '+unitOf(x.f)} · ${fmt(Math.round(x.f.kcal*x.grams/100))} kcal</span>${x.note?`<div class="small muted">${esc(x.note)}</div>`:''}</div><span class="pill ${x.id?'':'good'}">${x.id?'despensa':'nuevo'}</span></div>`).join('')}</div>
+  ${r.items.some(x=>!x.id)?'<div class="small muted">Los marcados como <b>nuevo</b> se guardan también en tu despensa.</div>':''}
+  <button class="btn primary wide" data-act="impDo">Apuntar todo</button></section>`}
+ else if(r.err)body=`<div class="card small" style="color:var(--bad)">${esc(r.err)}</div>`;
+ return `<div class="viewhead"><button class="iconbtn" data-act="closeSheet" aria-label="Volver">${BACK}</button><h2 class="grow">Pegar de Claude</h2></div>
+ <div class="small muted">Dile a Claude en el chat lo que has comido. Te devolverá un bloque de texto: cópialo y pégalo aquí.</div>
+ <button class="btn wide" data-act="impPaste">Pegar del portapapeles</button>
+ <div class="field"><label for="impTxt">O mantén pulsado aquí y elige Pegar</label><textarea id="impTxt" class="txt" rows="${r.items?3:6}" data-bind="imp" style="font-family:ui-monospace,monospace;font-size:12px">${esc(UI.imp||'')}</textarea></div>
+ ${body}`}
+function impDo(prev){const r=impParse(UI.imp);if(!r.items)return;const made={};let i=0;
+ r.items.forEach(x=>{let id=x.id;if(!id){const key=norm(x.f.name).trim();id=made[key];if(!id){id=uid('f');made[key]=id;Store.put('foods',id,Object.assign({},x.f))}}
+  const f=x.f,k=x.grams/100;const m={date:x.date,foodId:id,name:f.name,grams:x.grams,unit:unitOf(f),serv:x.serv,glasses:null,meal:x.meal,kcal:f.kcal*k,p:f.p*k,c:f.c*k,f:f.f*k,sug:foodSug(f)==null?null:foodSug(f)*k,t:Date.now()+i++};
+  Store.put('meals',uid('m'),m)});
+ if(!prev){const byDay={};r.items.forEach(x=>{const tm=r.times[x.meal];if(tm&&/^\d{1,2}:\d{2}$/.test(tm))(byDay[x.date]=byDay[x.date]||{})[x.meal]=tm});
+  Object.entries(byDay).forEach(([d,mt])=>{const dl=Object.assign({},S.daily[d]||{});dl.mealTimes=Object.assign({},dl.mealTimes||{},mt);Store.put('daily',d,dl)})}
+ UI.imp='';UI.date=r.items[0].date;UI.tab='comidas';closeSheet();toast(prev?'En previsualización (sin apuntar)':`Apuntado: ${r.items.length} ${r.items.length===1?'alimento':'alimentos'}`)}
 
 /* ===================== v2.0 ===================== */
 /* ---------- Código de barras: escáner del móvil + Open Food Facts ---------- */

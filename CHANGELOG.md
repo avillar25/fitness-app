@@ -2,6 +2,9 @@
 
 <!-- La versión más nueva arriba. Cambios pequeños: 1.2, 1.3…  Cambios gordos: 2.0 -->
 
+## v2.4 — 29/11/2026
+- Nuevo botón «Pegar de Claude» en Comidas: dile a Claude en el chat lo que has comido, copia el bloque que te devuelve y pégalo. Te enseña el resumen (kcal, proteína, hidratos y grasa) y lo apunta todo de golpe. Usa los alimentos de tu despensa cuando ya los tienes y guarda los nuevos.
+
 ## v2.3 — 29/11/2026
 - El botón de Ajustes (la rueda) también los cierra: tócalo otra vez para volver a donde estabas. Mientras están abiertos, la rueda se ve marcada.
 
