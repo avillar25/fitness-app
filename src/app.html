@@ -352,7 +352,8 @@ const DEFAULT_EX=[
  {id:'flexiones',name:'Flexiones',type:'corporal',prim:['pecho','triceps'],sec:['hombros','core'],rest:75},
  {id:'sentadillas',name:'Sentadillas',type:'corporal',prim:['cuadriceps','gluteos'],sec:['isquios','core'],rest:60},
  {id:'agarre',name:'Antebrazo con musculador de agarre',type:'agarre',sides:true,prim:['antebrazo'],sec:[],rest:45},
- {id:'cat_press_banca',name:'Press de banca',type:'peso',perArm:false,prim:['pecho','triceps'],sec:['hombros'],rest:90}
+ {id:'cat_press_banca',name:'Press de banca',type:'peso',perArm:false,prim:['pecho','triceps'],sec:['hombros'],rest:90},
+ {id:'cat_remo_mancuerna',name:'Remo con mancuerna a una mano',type:'peso',perArm:true,prim:['espalda'],sec:['biceps'],rest:90}
 ];
 const SUGGEST={
  espalda:[{name:'Remo con mancuerna a una mano',type:'peso',perArm:true,prim:['espalda'],sec:['biceps'],why:'Apoyas rodilla y mano en el banco y tiras de la mancuerna hacia la cadera.'},
@@ -400,7 +401,7 @@ const UI={finOpen:false,fin:null,editMeal:null,mealEd:null,moveGroup:null,restor
 function defaults(){return{goal:'musculo',sex:'h',age:'',height:'',activity:1.55,waterGoal:'',creatine:{on:true,start:'',dose:3},exercises:JSON.parse(JSON.stringify(DEFAULT_EX))}}
 function normSettings(s){const d=defaults();s=Object.assign(d,s||{});s.creatine=Object.assign({on:true,start:'',dose:3},s.creatine||{});if(!s.migAgarreLados){const ag=s.exercises.find(e=>e.id==='agarre');if(ag){ag.sides=true;ag.perArm=false}s.migAgarreLados=true;s.migAgarreBrazo=true}
  if(!s.migAgarreBrazo){const ag=s.exercises.find(e=>e.id==='agarre');if(ag)ag.perArm=true;s.migAgarreBrazo=true}
- if(!s.migCreStart){if(s.creatine.start==='2026-09-26')s.creatine.start='';s.migCreStart=true}if(!s.migCre3){if(+s.creatine.dose===5)s.creatine.dose=3;s.migCre3=true}if(!Array.isArray(s.exercises)||!s.exercises.length)s.exercises=d.exercises;if(!s.migBanca){if(!s.exercises.some(e=>e.id==='cat_press_banca'||/press de banca/i.test(e.name)))s.exercises.push({id:'cat_press_banca',name:'Press de banca',type:'peso',perArm:false,prim:['pecho','triceps'],sec:['hombros'],rest:90});s.migBanca=true}s.exercises.forEach(e=>{e.prim=e.prim||[];e.sec=e.sec||[];e.rest=+e.rest||60;e.type=TYPES[e.type]?e.type:'peso'});return s}
+ if(!s.migCreStart){if(s.creatine.start==='2026-09-26')s.creatine.start='';s.migCreStart=true}if(!s.migCre3){if(+s.creatine.dose===5)s.creatine.dose=3;s.migCre3=true}if(!Array.isArray(s.exercises)||!s.exercises.length)s.exercises=d.exercises;if(!s.migBanca){if(!s.exercises.some(e=>e.id==='cat_press_banca'||/press de banca/i.test(e.name)))s.exercises.push({id:'cat_press_banca',name:'Press de banca',type:'peso',perArm:false,prim:['pecho','triceps'],sec:['hombros'],rest:90});s.migBanca=true}if(!s.migEspalda){if(!s.exercises.some(e=>(e.prim||[]).includes('espalda'))){s.exercises.push({id:'cat_remo_mancuerna',name:'Remo con mancuerna a una mano',type:'peso',perArm:true,prim:['espalda'],sec:['biceps'],rest:90});if(Array.isArray(s.routines))s.routines.forEach(r=>{if(Array.isArray(r.ex)&&!r.ex.includes('cat_remo_mancuerna'))r.ex.push('cat_remo_mancuerna')})}s.migEspalda=true}s.exercises.forEach(e=>{e.prim=e.prim||[];e.sec=e.sec||[];e.rest=+e.rest||60;e.type=TYPES[e.type]?e.type:'peso'});return s}
 S.settings=defaults();
 // Catálogo: [clave, nombre, tipo, zonas principales, secundarias, una mancuerna por brazo, material]
 const CATALOG_RAW=[
@@ -487,6 +488,9 @@ function appStart(){
  try{CP.App&&CP.App.addListener('pause',()=>Store.flush())}catch(e){}
  try{CP.App&&CP.App.addListener('resume',()=>{if(UI.date<today()&&!UI.sheet&&UI.tab==='hoy')UI.date=today();schedule();checkUpdate(false)})}catch(e){}
  setTimeout(()=>checkUpdate(false),1500);
+ try{CP.App&&CP.App.addListener('appUrlOpen',e=>stravaOnUrl(e&&e.url||''))}catch(e){}
+ try{CP.App&&CP.App.addListener('resume',()=>{stravaImport(false);syncReminders();autoBackup(false)})}catch(e){}
+ setTimeout(()=>{stravaImport(false);syncReminders();autoBackup(false)},2500);
 }
 const UPD={latest:null,url:null,notes:'',checked:0,error:null,pct:null,needPerm:false,dlErr:null};
 function verParts(v){return String(v||'').replace(/^v/i,'').split('.').map(x=>parseInt(x,10)||0)}
@@ -623,7 +627,7 @@ function dateNav(){
  const lab=UI.date===today()?'hoy':(UI.date===addDays(today(),-1)?'ayer':fmtDay(UI.date));
  return `<div class="datenav"><button data-act="day" data-n="-1" aria-label="Día anterior"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><div class="d num">${lab}</div><button data-act="day" data-n="1" aria-label="Día siguiente" ${UI.date>=today()?'disabled':''}><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button></div>`;
 }
-function render(){
+function render(){applyTheme();
  document.querySelectorAll('.tabs3 button').forEach(b=>b.setAttribute('aria-current',!UI.sheet&&b.dataset.tab===UI.tab?'page':'false'));
  const m=$('#main');
  if(UI.sheet){m.innerHTML=UI.sheet==='food'?renderFoodSheet():UI.sheet==='picker'?renderPicker():UI.sheet==='exinfo'?renderExInfo():renderSettingsSheet();return}
@@ -903,11 +907,11 @@ function beep(){try{if(!actx)return;[0,0.25,0.5].forEach((o,i)=>{const os=actx.c
 const Timer={exId:null,end:0,total:0,iv:null,to:null,ended:false,lock:null,
  left(){return Math.max(0,Math.ceil((this.end-Date.now())/1000))},
  html(){const l=this.left();return `<div class="timer${this.ended?' ended':''}" id="timerbox" role="timer"><div class="t num" id="tval">${Math.floor(l/60)}:${pad(l%60)}</div><div class="lab" id="tlab">${this.ended?'A por la siguiente serie':'Descanso'}</div>${this.ended?'':'<button data-act="tAdd">+15 s</button>'}<button data-act="tStop">${this.ended?'Cerrar':'Saltar'}</button><div class="prog" id="tprog" style="width:${100*(1-l/this.total)}%"></div></div>`},
- start(ex){audio();this.exId=ex.id;this.total=ex.rest;this.end=Date.now()+ex.rest*1000;this.ended=false;clearInterval(this.iv);clearTimeout(this.to);this.iv=setInterval(()=>this.tick(),250);try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>this.lock=l).catch(()=>{})}catch(e){}},
+ start(ex){audio();this.exId=ex.id;this.ex=ex;this.total=ex.rest;this.end=Date.now()+ex.rest*1000;this.ended=false;restNotify(ex,this.end);clearInterval(this.iv);clearTimeout(this.to);this.iv=setInterval(()=>this.tick(),250);try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>this.lock=l).catch(()=>{})}catch(e){}},
  tick(){const l=this.left();const v=document.getElementById('tval'),p=document.getElementById('tprog');if(v)v.textContent=Math.floor(l/60)+':'+pad(l%60);if(p)p.style.width=(100*(1-l/this.total))+'%';
   if(l<=0&&!this.ended){this.ended=true;clearInterval(this.iv);beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}this.release();const b=document.getElementById('timerbox');if(b)b.outerHTML=this.html();this.to=setTimeout(()=>this.stop(),8000)}},
- add(s){if(this.ended)return;this.end+=s*1000;this.total+=s;this.tick()},
- stop(){clearInterval(this.iv);clearTimeout(this.to);this.exId=null;this.release();const b=document.getElementById('timerbox');if(b)b.remove()},
+ add(s){if(this.ended)return;this.end+=s*1000;this.total+=s;restNotify(this.ex,this.end);this.tick()},
+ stop(){if(!this.ended)restCancel();clearInterval(this.iv);clearTimeout(this.to);this.exId=null;this.release();const b=document.getElementById('timerbox');if(b)b.remove()},
  release(){try{this.lock&&this.lock.release()}catch(e){}this.lock=null}
 };
 
@@ -978,7 +982,7 @@ function renderComida(){
   ${qualityLine(d)}
   ${tg?`<div class="small muted">Objetivo: ${GOALS[S.settings.goal].toLowerCase()}. Lo más importante para ganar músculo es llegar a la proteína.</div>`:`<div class="note small row"><span class="grow">Para ver cuántas calorías y proteína te tocan, pon tu peso y altura.</span><button class="btn sm" data-act="view" data-v="perfil">Peso y altura</button></div>`}
  </section>
- <button class="btn primary wide" data-act="openFood"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Añadir comida</button>`+prevCard(d)+helpCard(d);
+ <button class="btn primary wide" data-act="openFood"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Añadir comida</button>`+usualCard(d)+prevCard(d)+helpCard(d);
  const ms=dayMeals(d);
  const prev=addDays(d,-1),pm=dayMeals(prev);const repK=Object.keys(MEALS).filter(k=>pm.some(([,m])=>(m.meal||'otro')===k));
  if(repK.length)h+=`<div class="field"><span class="flabel">Repetir lo de ayer</span><div class="chips">${repK.map(k=>`<button class="chip" data-act="repeatMeal" data-m="${k}">↻ ${MEALS[k]}</button>`).join('')}</div></div>`;
@@ -1222,10 +1226,12 @@ function qtyBox(){
   <div class="chips">${quick.map(([g])=>`<button class="chip" data-act="qg" data-g="${g}">${g} ${u}</button>`).join('')}</div>`;
 }
 function calcPreview(){const f=S.foods[UI.fs.foodId];const g=curGrams();if(!f||!(g>0))return '<span class="muted small">'+(unitOf(f)==='ml'?'Pon los ml':'Pon los gramos')+'</span>';const k=g/100;return `<div class="grid4 num"><div class="stat"><b>${fmt(f.kcal*k)}</b><small>kcal</small></div><div class="stat"><b>${fmt(f.p*k,1)}</b><small>prot. g</small></div><div class="stat"><b>${fmt(f.c*k,1)}</b><small>hidr. g</small></div><div class="stat"><b>${fmt(f.f*k,1)}</b><small>grasa g</small></div></div>`}
+const BARCODE_ICON='<svg viewBox="0 0 24 24"><path d="M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12"/></svg>';
 const SCAN_ICON='<svg viewBox="0 0 24 24"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 9h10M7 12h10M7 15h6"/></svg>';
 function foodForm(){
  const n=UI.fs.nf;const f=(k,l,ph,mode='decimal')=>`<div class="field"><label for="nf-${k}">${l}</label><input id="nf-${k}" class="txt num" inputmode="${mode}" data-bind="nf:${k}" value="${esc(n[k])}" placeholder="${ph}"></div>`;
- return `<div class="scanbox">${SCAN_ICON}<div class="grow" style="display:flex;flex-direction:column;gap:8px"><div><b>Escanear etiqueta</b><div class="small muted" id="scanState">${esc(UI.fs.scanMsg||'Haz una foto a la tabla de información nutricional y relleno los valores.')}</div></div><div class="scanbtns"><span class="btn sm primary filebtn">Hacer foto<input type="file" accept="image/*" capture="environment" data-kind="food" aria-label="Hacer foto"></span><span class="btn sm filebtn">Galería<input type="file" accept="image/*" data-kind="food" aria-label="Elegir de la galería"></span></div></div></div>
+ return `<div class="scanbox">${SCAN_ICON}<div class="grow" style="display:flex;flex-direction:column;gap:8px"><div><b>Escanear etiqueta</b><div class="small muted" id="scanState">${esc(UI.fs.scanMsg||'Haz una foto a la tabla de información nutricional y relleno los valores.')}</div></div><div class="scanbtns">${UI.fs.mode==='new'&&NATIVE?(UI.fs.bcPhoto?'<span class="btn sm filebtn">'+BARCODE_ICON+'Foto del código<input type="file" accept="image/*" capture="environment" data-kind="barcode" aria-label="Foto del código de barras"></span>':'<button class="btn sm" data-act="barcode">'+BARCODE_ICON+'Código</button>'):''}<span class="btn sm primary filebtn">Hacer foto<input type="file" accept="image/*" capture="environment" data-kind="food" aria-label="Hacer foto"></span><span class="btn sm filebtn">Galería<input type="file" accept="image/*" data-kind="food" aria-label="Elegir de la galería"></span></div></div></div>
+  ${n.barcode?`<div class="small muted">Código de barras: <span class="num">${esc(n.barcode)}</span></div>`:''}
   <div class="field"><label for="nf-name">Nombre</label><input id="nf-name" class="txt" data-bind="nf:name" value="${esc(n.name)}" placeholder="Yogur griego natural"></div>
   <div class="field"><span class="flabel">¿Es comida o bebida?</span><div class="seg" role="group"><button data-act="nfUnit" data-u="g" aria-pressed="${(n.unit||guessUnit(n.name))==='g'}">Comida (g)</button><button data-act="nfUnit" data-u="ml" aria-pressed="${(n.unit||guessUnit(n.name))==='ml'}">Bebida (ml)</button></div></div>
   <div class="eyebrow" id="nfPer">Valores por 100 ${n.unit||guessUnit(n.name)}</div>
@@ -1242,7 +1248,7 @@ function renderFoodSheet(){
   ${UI.dishTab==='platos'?dishList():UI.dishTab==='basedatos'?`<div class="small muted">Comida de carnicería, platos preparados y básicos sin etiqueta. Son <b>valores aproximados</b> de tablas de alimentos; al elegir uno se copia a tu despensa y puedes ajustarlo en «Editar».</div>
   <input class="txt" id="fq" placeholder="Buscar: alitas, rebozada, lasaña…" data-bind="fq" value="${esc(fs.q)}" autocomplete="off">
   <div id="foodList">${dbList()}</div>`:`<input class="txt" id="fq" placeholder="Buscar en tu despensa" data-bind="fq" value="${esc(fs.q)}" autocomplete="off">
-  <button class="btn wide" data-act="newFood">${SCAN_ICON}Alimento nuevo · escanear etiqueta</button>
+  <div class="row" style="flex-wrap:nowrap"><button class="btn" style="flex:1 1 0;min-width:0" data-act="newFood">${SCAN_ICON}Nuevo · etiqueta</button><button class="btn" style="flex:1 1 0;min-width:0" data-act="barcode">${BARCODE_ICON}Código de barras</button></div>
   <div id="foodList">${foodList()}</div>`}`;
  if(fs.mode==='dish')return renderDishAdd();
  if(fs.mode==='add'){
@@ -2213,6 +2219,12 @@ function renderSettingsSheet(){
   ${UI.restore?`<div class="note warn small"><b>Copia del ${esc(fmtDay(String(UI.restore.exported||'').slice(0,10)||today()))}</b>: ${UI.restore.count} registros. Se añadirán a lo que ya tienes; si un registro existe en los dos sitios, se queda el de la copia.<div class="row" style="margin-top:8px"><button class="btn sm primary" data-act="restoreGo">Restaurar</button><button class="btn sm ghost" data-act="restoreCancel">Cancelar</button></div></div>`:''}
  </div>
  <button class="btn wide" data-act="export">Exportar todo a CSV (Excel)</button>
+ ${autoBkCard()}
+ <div class="hr"></div>
+ <div class="eyebrow">App</div>
+ ${themeCard()}
+ ${remCard()}
+ ${stravaCard()}
  ${versionCard()}`;
 }
 function exportCSV(){
@@ -2237,6 +2249,16 @@ function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</spa
 
 /* ---------- Acciones ---------- */
 const ACT={
+ barcode:()=>scanBarcode(),
+ stravaConnect:()=>stravaConnect(),
+ stravaImport:()=>stravaImport(true),
+ stravaOff:()=>{const s=stv();delete s.access;delete s.refresh;delete s.exp;delete s.athlete;s.err=null;Store.putSettings();render();toast('Strava desconectado. Las salidas ya importadas se quedan.')},
+ remToggle:async t=>{const k=t.dataset.k;const r=S.settings.rem=Object.assign({},remCfg(),S.settings.rem);r[k]=Object.assign({},remCfg()[k],{on:!remCfg()[k].on});if(r[k].on&&!(await lnSetup(true))){r[k].on=false;toast('Activa las notificaciones de Fitness App en los ajustes del móvil')}Store.putSettings();render();syncRemindersSoon()},
+ remDay:t=>{const r=S.settings.rem=Object.assign({},remCfg(),S.settings.rem);const d=+t.dataset.d;const ds=new Set(r.str.days||[]);ds.has(d)?ds.delete(d):ds.add(d);r.str=Object.assign({},r.str,{days:[...ds].sort()});Store.putSettings();render();syncRemindersSoon()},
+ autoBkToggle:()=>{const ab=S.settings.autoBk||(S.settings.autoBk={on:true});ab.on=ab.on===false;Store.putSettings();render();if(ab.on)autoBackup(false)},
+ autoBkNow:()=>autoBackup(true),
+ usualAdd:t=>usualAdd(t&&t.dataset&&t.dataset.prev==='1'),
+ theme:t=>{S.settings.theme=t.dataset.v==='auto'?'':t.dataset.v;Store.putSettings();render()},
  tab:t=>{UI.tab=t.dataset.tab;UI.sheet=null;UI.dishDraft=null;render();toTop()},
  view:t=>{UI.view[UI.tab]=t.dataset.v;UI.sheet=null;render()},
  day:t=>{const nd=addDays(UI.date,+t.dataset.n);if(nd>today())return;UI.date=nd;UI.draft={};UI.finOpen=false;UI.editMeal=null;UI.moveGroup=null;UI.sleepDraft=null;UI.confirm=null;render()},
@@ -2260,8 +2282,8 @@ const ACT={
  saveRide:()=>{const r=UI.ride;const km=num(r.km),sec=parseTime(r.min);if(!(km>0))return toast('Pon la distancia en km');if(String(r.min||'').trim()&&!(sec>0))return toast('El tiempo no se entiende. Usa 1:15:30, 45:20 o minutos.');const o={date:UI.date,km:km,sec:sec>0?sec:null,min:sec>0?sec/60:null,timeText:sec>0?String(r.min).trim():null,elev:num(r.elev)>0?num(r.elev):null,hr:num(r.hr)>0?num(r.hr):null,note:(r.note||'').trim(),t:Date.now()};Store.put('rides',uid('r'),o);UI.ride={};if(UI.rideQueue.length){fillRide(UI.rideQueue.shift());UI.rideScanMsg='Relleno la siguiente salida de la captura. Revísala y guarda.'}else UI.rideScanMsg='';render();const n=Object.values(S.rides).filter(x=>x.date===UI.date).length;lastY=null;toast('Salida '+n+' guardada: '+fmt(o.km,2)+' km');toTop()},
  delRide:t=>{const id=t.dataset.id;const old=S.rides[id];Store.del('rides',id);render();toast('Salida borrada',()=>{Store.put('rides',id,old);render()})},
  openFood:()=>openFood(),
- newFood:()=>{UI.fs.mode='new';UI.fs.nf={name:UI.fs.q||'',kcal:'',p:'',c:'',f:'',sug:'',fib:'',salt:'',portion:''};UI.fs.scanMsg='';UI.confirm=null;render()},
- editFood:t=>{const f=S.foods[t.dataset.id];const s=v=>v==null?'':String(v).replace('.',',');UI.fs.mode='edit';UI.fs.editId=t.dataset.id;UI.fs.nf={name:f.name,kcal:s(f.kcal),p:s(f.p),c:s(f.c),f:s(f.f),sug:s(f.sug),fib:s(f.fib),salt:s(f.salt),portion:s(f.portion),unit:unitOf(f),tags:Array.isArray(f.tags)?[...f.tags]:null};UI.fs.scanMsg='';UI.confirm=null;render()},
+ newFood:()=>{UI.fs.bcPhoto=false;UI.fs.mode='new';UI.fs.nf={name:UI.fs.q||'',kcal:'',p:'',c:'',f:'',sug:'',fib:'',salt:'',portion:''};UI.fs.scanMsg='';UI.confirm=null;render()},
+ editFood:t=>{const f=S.foods[t.dataset.id];const s=v=>v==null?'':String(v).replace('.',',');UI.fs.mode='edit';UI.fs.editId=t.dataset.id;UI.fs.nf={name:f.name,kcal:s(f.kcal),p:s(f.p),c:s(f.c),f:s(f.f),sug:s(f.sug),fib:s(f.fib),salt:s(f.salt),portion:s(f.portion),unit:unitOf(f),tags:Array.isArray(f.tags)?[...f.tags]:null,barcode:f.barcode||''};UI.fs.scanMsg='';UI.confirm=null;render()},
  pickFood:t=>{const fs=UI.fs;fs.mode='add';fs.foodId=t.dataset.id;fs.portion='';const f=S.foods[t.dataset.id];const lastM=Object.values(S.meals).filter(m=>m.foodId===t.dataset.id).sort((a,b)=>(b.t||0)-(a.t||0))[0];
   fs.vasos='1';if(lastM&&lastM.glasses){fs.qmode='vaso';fs.vasos=String(lastM.glasses).replace('.',',')}else if(!lastM&&unitOf(f)==='ml'){fs.qmode='vaso';fs.serv='1';fs.grams=''}else if(lastM&&lastM.serv&&num(f.portion)>0){fs.qmode='rac';fs.serv=String(lastM.serv).replace('.',',')}else{fs.serv='1';fs.grams=lastM?String(lastM.grams).replace('.',','):'';fs.qmode=num(f.portion)>0?(unitOf(f)==='ml'&&!lastM?'vaso':'rac'):'g'}render()},
  foodBack:()=>{UI.fs.mode='list';UI.confirm=null;render()},
@@ -2284,7 +2306,7 @@ const ACT={
   Store.put('meals',uid('m'),m);closeSheet();lastY=null;toast(`${f.name}: ${glasses?glassLabel(glasses):serv?servLabelF(serv,f):fmt(g)+' '+unitOf(f)} apuntado`)},
  delMeal:t=>{const id=t.dataset.id;const old=S.meals[id];Store.del('meals',id);render();toast('Borrado',()=>{Store.put('meals',id,old);render()})},
  saveFood:()=>{const n=UI.fs.nf;const name=(n.name||'').trim();if(!name)return toast('Ponle un nombre');const v=k=>{const x=num(n[k]);return isNaN(x)?null:x};if(v('kcal')==null)return toast('Faltan las calorías por 100 '+(n.unit||guessUnit(name)));
-  const o={tags:Array.isArray(n.tags)?n.tags:null,name,kcal:v('kcal'),p:v('p')||0,c:v('c')||0,f:v('f')||0,sug:v('sug'),fib:v('fib'),salt:v('salt'),portion:v('portion'),unit:n.unit||guessUnit(name),date:today()};if(UI.fs.mode==='edit'){const old=S.foods[UI.fs.editId]||{};if(old.dbKey)o.dbKey=old.dbKey}
+  const o={tags:Array.isArray(n.tags)?n.tags:null,name,kcal:v('kcal'),p:v('p')||0,c:v('c')||0,f:v('f')||0,sug:v('sug'),fib:v('fib'),salt:v('salt'),portion:v('portion'),unit:n.unit||guessUnit(name),date:today()};if(UI.fs.mode==='edit'){const old=S.foods[UI.fs.editId]||{};if(old.dbKey)o.dbKey=old.dbKey;if(old.barcode)o.barcode=old.barcode}if(n.barcode)o.barcode=n.barcode;
   if(UI.fs.mode==='edit'){Store.put('foods',UI.fs.editId,o);UI.fs.mode='list';render();toast('Alimento actualizado')}
   else{const id=uid('f');Store.put('foods',id,o);UI.fs.mode='add';UI.fs.foodId=id;UI.fs.portion='';UI.fs.serv='1';UI.fs.grams='';UI.fs.qmode=o.portion?'rac':'g';render();toTop()}},
  delFood:()=>{if(UI.confirm!=='food'){UI.confirm='food';render();return}Store.del('foods',UI.fs.editId);UI.confirm=null;UI.fs.mode='list';render();toast('Alimento borrado. Las comidas ya apuntadas se mantienen.')},
@@ -2393,6 +2415,8 @@ const ACT={
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||t.disabled)return;const f=ACT[t.dataset.act];if(f){e.preventDefault();const r=t.getBoundingClientRect();lastY=(window.scrollY||0)+r.bottom+8;f(t,e)}});
 
 const BIND={
+ stv:(el,[k])=>{stv()[k]=el.value.trim();saveSettingsSoon()},
+ remTime:(el,[k])=>{const r=S.settings.rem=Object.assign({},remCfg(),S.settings.rem);r[k]=Object.assign({},r[k],{time:el.value||remCfg()[k].time});saveSettingsSoon();syncRemindersSoon()},
  draft:(el,[id,f])=>{const ex=exById(id);draftFor(ex)[f]=el.value},
  ride:(el,[k])=>{UI.ride[k]=el.value;if(k==='km'||k==='min'){const sp=num(UI.ride.km)>0&&parseTime(UI.ride.min)>0?num(UI.ride.km)/(parseTime(UI.ride.min)/3600):NaN;const s=$('#rspeed');if(s)s.innerHTML=isFinite(sp)?'Media: <b class="num">'+fmt(sp,2)+' km/h</b>':''}},
  fq:el=>{UI.fs.q=el.value;$('#foodList').innerHTML=UI.dishTab==='basedatos'?dbList():foodList()},
@@ -2425,7 +2449,7 @@ const BIND={
 };
 function onBind(e){const b=e.target.dataset&&e.target.dataset.bind;if(!b)return;const special=/^(checkbox|select-one|date|time)$/.test(e.target.type);if(e.type==='change'&&!special)return;if(e.type==='input'&&special)return;const [k,...a]=b.split(':');BIND[k]&&BIND[k](e.target,a)}
 document.addEventListener('input',onBind);document.addEventListener('change',onBind);
-function onImage(f){if(pending){pending=false;setTimeout(render,0)}if(!f)return;if(UI.scanKind==='sleep')scanSleep(f);else if(UI.scanKind==='ride')scanRide(f);else if(UI.fs&&UI.fs.nf)scanLabel(f)}
+function onImage(f){if(pending){pending=false;setTimeout(render,0)}if(!f)return;if(UI.scanKind==='barcode')readBarcodeFile(f);else if(UI.scanKind==='sleep')scanSleep(f);else if(UI.scanKind==='ride')scanRide(f);else if(UI.fs&&UI.fs.nf)scanLabel(f)}
 let picking=false,pickT=null;
 document.addEventListener('pointerdown',e=>{const i=e.target.closest&&e.target.closest('input[type=file][data-kind]');if(i){picking=true;UI.scanKind=i.dataset.kind;clearTimeout(pickT);pickT=setTimeout(()=>{picking=false},120000)}},true);
 document.addEventListener('click',e=>{const i=e.target.closest&&e.target.closest('input[type=file][data-kind]');if(i){picking=true;UI.scanKind=i.dataset.kind}},true);
@@ -2434,6 +2458,169 @@ document.addEventListener('paste',e=>{const it=[...((e.clipboardData&&e.clipboar
  if(UI.sheet==='food'&&UI.fs&&UI.fs.nf&&(UI.fs.mode==='new'||UI.fs.mode==='edit')){UI.scanKind='food';e.preventDefault();onImage(it.getAsFile())}
  else if(!UI.sheet&&UI.tab==='bici'&&UI.view.bici==='hoy'){UI.scanKind='ride';e.preventDefault();onImage(it.getAsFile())}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&UI.sheet)closeSheet()});
+
+/* ===================== v2.0 ===================== */
+/* ---------- Código de barras: escáner del móvil + Open Food Facts ---------- */
+async function scanBarcode(){
+ const R=NATIVE?textReader():null;if(!R||!R.scanBarcode){toast('El escáner solo funciona en la app del móvil');return}
+ let r;try{r=await R.scanBarcode()}catch(e){UI.fs.mode='new';UI.fs.nf={name:'',kcal:'',p:'',c:'',f:'',sug:'',fib:'',salt:'',portion:''};UI.fs.bcPhoto=true;UI.fs.scanMsg='El escáner en directo necesita los servicios de Google Play. Haz una foto al código de barras con «Foto del código».';render();return}
+ if(!r||r.canceled||!r.code)return;
+ barcodeFound(String(r.code).trim())}
+async function readBarcodeFile(file){const R=textReader();if(!R||!R.readBarcode){toast('Solo funciona en la app del móvil');return}
+ UI.fs.scanMsg='Buscando el código en la foto…';const st=$('#scanState');if(st)st.textContent=UI.fs.scanMsg;
+ try{const b=await downscale(file,1600);const r=await R.readBarcode({base64:await blobToDataUrl(b)});if(!r||!r.code){UI.fs.scanMsg='No veo ningún código de barras en la foto. Acércate más y que salga recto y nítido.';render();return}barcodeFound(String(r.code).trim())}
+ catch(e){UI.fs.scanMsg='No se pudo leer la foto.';render()}}
+async function barcodeFound(code){
+ const have=Object.entries(S.foods).find(([,f])=>f.barcode===code);
+ if(have){ACT.pickFood({dataset:{id:have[0]}});toast('Ya lo tenías en la despensa');return}
+ const keep=UI.fs.mode==='new'&&UI.fs.nf?UI.fs.nf:null;UI.fs.mode='new';UI.fs.nf=keep&&!keep.kcal?Object.assign(keep,{barcode:code}):{name:'',kcal:'',p:'',c:'',f:'',sug:'',fib:'',salt:'',portion:'',barcode:code};UI.fs.scanMsg='Buscando el producto '+code+'…';render();
+ try{const p=await offLookup(code);
+  if(!p){UI.fs.scanMsg=`No he encontrado el código ${code} en Open Food Facts. Haz una foto a la etiqueta o mete los valores a mano: el código queda guardado para la próxima vez.`;render();return}
+  const n=UI.fs.nf,v=x=>x==null||x===''||isNaN(+x)?'':String(+(+x).toFixed(3)).replace('.',',');
+  n.name=p.name||'';['kcal','p','c','f','sug','fib','salt'].forEach(k=>{if(p[k]!=null)n[k]=v(p[k])});if(p.portion)n.portion=v(p.portion);if(p.unit)n.unit=p.unit;
+  const miss=[['kcal','calorías'],['p','proteínas'],['c','hidratos'],['f','grasas']].filter(([k])=>p[k]==null).map(([,l])=>l);
+  UI.fs.scanMsg=(miss.length?`Encontrado, pero faltan: ${miss.join(', ')}. Complétalo con la etiqueta.`:'Encontrado en Open Food Facts. Revisa el nombre y los valores antes de guardar.')+(p.qty?` Paquete: ${p.qty}.`:'');render();
+ }catch(e){UI.fs.scanMsg='Sin conexión para buscar el producto. Haz una foto a la etiqueta o mete los valores a mano.';render()}
+}
+async function offLookup(code){
+ const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_es,generic_name_es,brands,quantity,serving_quantity,nutriments,nutrition_data_per`);
+ if(!r.ok)return null;const j=await r.json();if(!j||j.status!==1||!j.product)return null;
+ const p=j.product,nu=p.nutriments||{};const g=k=>{const x=nu[k+'_100g'];return x==null||x===''||isNaN(+x)?null:+x};
+ let kcal=g('energy-kcal');if(kcal==null&&g('energy')!=null)kcal=+(g('energy')/4.184).toFixed(1);
+ const name=[(p.product_name_es||p.product_name||p.generic_name_es||'').trim(),(p.brands||'').split(',')[0].trim()].filter(Boolean).join(' ');
+ const isMl=/\d\s*(ml|cl|l)\b/i.test(p.quantity||'')&&!/\d\s*(g|kg)\b/i.test(p.quantity||'');
+ return{name,kcal,p:g('proteins'),c:g('carbohydrates'),f:g('fat'),sug:g('sugars'),fib:g('fiber'),salt:g('salt'),portion:+p.serving_quantity>0?+p.serving_quantity:null,unit:isMl?'ml':null,qty:p.quantity||''};
+}
+
+/* ---------- Strava: importar las salidas en bici (API gratuita, no hace falta Premium) ---------- */
+const STRAVA_REDIRECT='es.alexvillar.fitnessapp://localhost/strava';
+function stv(){return S.settings.strava||(S.settings.strava={})}
+async function httpReq(url,opts={}){
+ const H=NATIVE&&CP.CapacitorHttp;
+ if(H){const r=await H.request({url,method:opts.method||'GET',headers:opts.headers||{},data:opts.data});return{ok:r.status>=200&&r.status<300,status:r.status,json:typeof r.data==='string'?JSON.parse(r.data||'null'):r.data}}
+ const r=await fetch(url,{method:opts.method||'GET',headers:Object.assign({'Content-Type':'application/json'},opts.headers||{}),body:opts.data?JSON.stringify(opts.data):undefined});
+ return{ok:r.ok,status:r.status,json:await r.json().catch(()=>null)}
+}
+function stravaConnect(){const s=stv();if(!s.id||!s.secret){toast('Pon primero el ID y el secreto de tu aplicación de Strava');return}
+ const u=`https://www.strava.com/oauth/mobile/authorize?client_id=${encodeURIComponent(s.id)}&redirect_uri=${encodeURIComponent(STRAVA_REDIRECT)}&response_type=code&approval_prompt=auto&scope=activity:read_all`;
+ openUrl(u)}
+async function stravaToken(params){const s=stv();
+ const r=await httpReq('https://www.strava.com/oauth/token',{method:'POST',headers:{'Content-Type':'application/json'},data:Object.assign({client_id:s.id,client_secret:s.secret},params)});
+ if(!r.ok||!r.json||!r.json.access_token)throw new Error(r.status===400||r.status===401?'Strava no acepta el ID o el secreto':'Strava respondió '+r.status);
+ s.access=r.json.access_token;if(r.json.refresh_token)s.refresh=r.json.refresh_token;s.exp=r.json.expires_at;if(r.json.athlete)s.athlete=[r.json.athlete.firstname,r.json.athlete.lastname].filter(Boolean).join(' ');Store.putSettings()}
+async function stravaOnUrl(url){
+ if(!String(url).startsWith('es.alexvillar.fitnessapp://localhost/strava'))return;
+ try{CP.Browser&&CP.Browser.close()}catch(e){}
+ const q=new URL(url.replace('es.alexvillar.fitnessapp://','https://')).searchParams;
+ if(q.get('error')){toast('Has cancelado la conexión con Strava');return}
+ const code=q.get('code');if(!code)return;
+ try{await stravaToken({code,grant_type:'authorization_code'});toast('Strava conectado');await stravaImport(true)}catch(e){toast('No se pudo conectar con Strava: '+e.message)}render()}
+async function stravaImport(manual){const s=stv();if(!s.refresh)return;
+ if(!manual&&Date.now()-(s.lastTry||0)<20*60000)return;s.lastTry=Date.now();
+ try{
+  if(!s.access||!s.exp||s.exp*1000<Date.now()+60000)await stravaToken({refresh_token:s.refresh,grant_type:'refresh_token'});
+  const after=Math.floor((Date.now()-14*86400000)/1000);
+  const r=await httpReq(`https://www.strava.com/api/v3/athlete/activities?after=${after}&per_page=60`,{headers:{Authorization:'Bearer '+s.access}});
+  if(!r.ok||!Array.isArray(r.json))throw new Error('Strava respondió '+r.status);
+  let n=0;r.json.filter(a=>/ride/i.test(a.sport_type||a.type||'')).forEach(a=>{const id='strava_'+a.id;if(S.rides[id])return;
+   const d=String(a.start_date_local||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return;
+   const km=+(a.distance/1000).toFixed(3),sec=+a.moving_time||null;
+   Store.put('rides',id,{date:d,km,sec,min:sec?sec/60:null,timeText:sec?fmtTime(sec):null,elev:+a.total_elevation_gain>0?+a.total_elevation_gain:null,hr:+a.average_heartrate>0?+a.average_heartrate:null,note:a.name||'',strava:a.id,t:Date.parse(a.start_date)||Date.now()});n++});
+  s.last=Date.now();s.err=null;Store.putSettings();if(manual||n)toast(n?`Importadas ${n} ${n===1?'salida':'salidas'} de Strava`:'No hay salidas nuevas en Strava');schedule();
+ }catch(e){s.err=String(e.message||e);Store.putSettings();if(manual)toast('Strava: '+s.err);schedule()}}
+function stravaCard(){const s=stv();const on=!!s.refresh;
+ return `<div class="card"><div class="row between"><h3>Strava</h3>${on?'<span class="pill good">conectado</span>':''}</div>
+ ${on?`<div class="small">${s.athlete?esc(s.athlete)+' · ':''}Las salidas en bici de los últimos 14 días se importan solas al abrir la app.${s.last?` Última importación: ${new Date(s.last).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}.`:''}</div>${s.err?`<div class="small" style="color:var(--bad)">${esc(s.err)}</div>`:''}
+  <div class="row"><button class="btn" data-act="stravaImport">Importar ahora</button><button class="btn ghost" data-act="stravaOff">Desconectar</button></div>`
+ :`<div class="small">La API de Strava es gratuita: no hace falta Premium. Solo tienes que crear tu propia «aplicación» en Strava una vez:</div>
+  <ol class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px"><li>Entra en <b>strava.com/settings/api</b> (desde el navegador, con tu cuenta).</li><li>Nombre: <b>Fitness App</b> · Categoría: cualquiera · Web: <b>github.com/avillar25/fitness-app</b> · <b>Dominio de devolución de llamada: localhost</b>.</li><li>Copia aquí el <b>ID de cliente</b> y el <b>secreto de cliente</b> y pulsa Conectar.</li></ol>
+  <div class="grid2"><div class="field"><label for="stId">ID de cliente</label><input id="stId" class="txt num" inputmode="numeric" data-bind="stv:id" value="${esc(s.id||'')}"></div><div class="field"><label for="stSec">Secreto de cliente</label><input id="stSec" class="txt" data-bind="stv:secret" value="${esc(s.secret||'')}" autocomplete="off"></div></div>
+  <button class="btn primary" data-act="stravaConnect">Conectar con Strava</button>`}
+ </div>`}
+
+/* ---------- Notificaciones: fin del descanso y recordatorios ---------- */
+const LN=()=>NATIVE&&CP.LocalNotifications;
+let lnReady=null;
+function lnSetup(ask){
+ if(!LN())return Promise.resolve(false);
+ if(lnReady&&!ask)return lnReady;
+ lnReady=(async()=>{try{
+  let p=await LN().checkPermissions();if(p.display!=='granted'&&ask)p=await LN().requestPermissions();
+  try{await LN().createChannel({id:'descanso',name:'Fin del descanso',description:'Aviso al terminar el descanso entre series',importance:5,vibration:true,sound:undefined,visibility:1})}catch(e){}
+  try{await LN().createChannel({id:'recordatorios',name:'Recordatorios',description:'Creatina, sueño y entreno',importance:4,vibration:true,visibility:1})}catch(e){}
+  return p.display==='granted'}catch(e){return false}})();
+ return lnReady}
+async function restNotify(ex,endMs){const L=LN();if(!L)return;if(!(await lnSetup(true)))return;
+ try{await L.cancel({notifications:[{id:9001}]})}catch(e){}
+ try{await L.schedule({notifications:[{id:9001,channelId:'descanso',title:'Descanso terminado',body:'A por la siguiente serie'+(ex&&ex.name?' · '+ex.name:''),schedule:{at:new Date(endMs),allowWhileIdle:true},smallIcon:'ic_stat_notify',autoCancel:true}]})}catch(e){}}
+function restCancel(){const L=LN();if(!L)return;try{L.cancel({notifications:[{id:9001}]})}catch(e){}}
+function remCfg(){const d={cre:{on:false,time:'10:00'},sleep:{on:false,time:'09:30'},str:{on:false,time:'18:00',days:[1,3,5]}};const r=S.settings.rem||{};return{cre:Object.assign({},d.cre,r.cre),sleep:Object.assign({},d.sleep,r.sleep),str:Object.assign({},d.str,r.str)}}
+let remTimer=null;
+function syncRemindersSoon(){clearTimeout(remTimer);remTimer=setTimeout(syncReminders,800)}
+async function syncReminders(){const L=LN();if(!L)return;const c=remCfg();
+ const any=c.cre.on||c.sleep.on||c.str.on;if(any&&!(await lnSetup(false)))return;
+ try{const pend=await L.getPending();const old=(pend.notifications||[]).filter(n=>n.id>=1000&&n.id<1100).map(n=>({id:n.id}));if(old.length)await L.cancel({notifications:old})}catch(e){}
+ if(!any)return;
+ const list=[];const now=Date.now();
+ for(let i=0;i<7;i++){const d=addDays(today(),i);const dd=parseD(d);
+  const at=t=>{const[h,m]=String(t||'0:0').split(':').map(Number);const x=new Date(dd);x.setHours(h||0,m||0,0,0);return x};
+  if(c.cre.on&&!creDay(d)){const x=at(c.cre.time);if(+x>now)list.push({id:1000+i,channelId:'recordatorios',title:'Creatina',body:`¿Ya te has tomado los ${fmt(+S.settings.creatine.dose||3)} g de hoy?`,schedule:{at:x,allowWhileIdle:true},smallIcon:'ic_stat_notify'})}
+  if(c.sleep.on&&!S.sleep[d]){const x=at(c.sleep.time);if(+x>now)list.push({id:1010+i,channelId:'recordatorios',title:'Sueño',body:'Apunta cómo has dormido esta noche (puedes leer la captura de Huawei Salud).',schedule:{at:x,allowWhileIdle:true},smallIcon:'ic_stat_notify'})}
+  if(c.str.on&&(c.str.days||[]).includes(dd.getDay())&&!daySets(d).length){const x=at(c.str.time);if(+x>now)list.push({id:1020+i,channelId:'recordatorios',title:'Hoy toca fuerza',body:'Empieza por los estiramientos y a por ello.',schedule:{at:x,allowWhileIdle:true},smallIcon:'ic_stat_notify'})}
+ }
+ if(list.length){try{await L.schedule({notifications:list})}catch(e){}}
+}
+function remCard(){if(!NATIVE)return '';const c=remCfg();const DN=['D','L','M','X','J','V','S'];
+ const row=(k,label,extra)=>`<div class="row" style="flex-wrap:nowrap"><button class="toggle" style="flex:1;min-width:0" data-act="remToggle" data-k="${k}" aria-pressed="${c[k].on}"><span class="box">${c[k].on?'✓':''}</span><span class="grow"><b>${label}</b></span></button><label class="sr" for="rem-${k}">Hora</label><input id="rem-${k}" type="time" class="txt num" style="width:auto" data-bind="remTime:${k}" value="${esc(c[k].time)}"></div>${extra||''}`;
+ return `<div class="card"><h3>Recordatorios</h3><div class="small muted">Te avisa a esa hora solo si aún no lo has apuntado ese día.</div>
+  ${row('cre','Creatina sin marcar')}
+  ${row('sleep','Apuntar el sueño')}
+  ${row('str','Día de fuerza',`<div class="chips">${[1,2,3,4,5,6,0].map(d=>`<button class="chip" data-act="remDay" data-d="${d}" aria-pressed="${(c.str.days||[]).includes(d)}">${DN[d]}</button>`).join('')}</div>`)}
+ </div>`}
+
+/* ---------- Copia de seguridad automática semanal (Documentos/FitnessApp) ---------- */
+async function autoBackup(force){
+ if(!NATIVE||!CP.Filesystem)return;const ab=S.settings.autoBk||(S.settings.autoBk={on:true});
+ if(ab.on===false&&!force)return;
+ if(!force&&ab.last&&Date.now()-ab.last<7*86400000)return;
+ const name='fitness-app-copia-'+today()+'.json';
+ try{
+  await CP.Filesystem.writeFile({path:'FitnessApp/'+name,data:JSON.stringify(makeBackup()),directory:'DOCUMENTS',encoding:'utf8',recursive:true});
+  ab.last=Date.now();ab.file=name;ab.err=null;Store.putSettings();
+  try{const ls=await CP.Filesystem.readdir({path:'FitnessApp',directory:'DOCUMENTS'});const fs=(ls.files||[]).map(f=>typeof f==='string'?f:f.name).filter(n=>/^fitness-app-copia-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort();
+   for(const old of fs.slice(0,Math.max(0,fs.length-4)))await CP.Filesystem.deleteFile({path:'FitnessApp/'+old,directory:'DOCUMENTS'})}catch(e){}
+  if(force)toast('Copia guardada en Documentos/FitnessApp');
+ }catch(e){ab.err=String(e&&e.message||e);Store.putSettings();if(force)toast('No se pudo guardar la copia: '+ab.err)}
+ schedule();
+}
+function autoBkCard(){if(!NATIVE)return '';const ab=S.settings.autoBk||{on:true};
+ return `<div class="card"><div class="row between"><h3>Copia automática</h3><span class="small muted">${ab.last?'Última: '+new Date(ab.last).toLocaleDateString('es-ES',{day:'numeric',month:'short'}):''}</span></div>
+  <button class="toggle" data-act="autoBkToggle" aria-pressed="${ab.on!==false}"><span class="box">${ab.on!==false?'✓':''}</span><span class="grow"><b>Una copia cada semana</b><div class="small muted">En la carpeta <b>Documentos/FitnessApp</b> del móvil. Se guardan las 4 últimas. Si cambias de móvil, pásala y usa «Restaurar desde un archivo».</div></span></button>
+  ${ab.err?`<div class="small" style="color:var(--bad)">La última copia falló: ${esc(ab.err)}</div>`:''}
+  <button class="btn" data-act="autoBkNow">Hacer una copia ahora</button></div>`}
+
+/* ---------- «Lo de siempre»: lo que sueles tomar en cada comida ---------- */
+function usualFor(slot){
+ const lim=addDays(today(),-45),g={};
+ Object.values(S.meals).forEach(m=>{if(m.date<lim||m.date>=today()||(m.meal||'otro')!==slot||!S.foods[m.foodId])return;(g[m.date]=g[m.date]||[]).push(m)});
+ const combos={};Object.entries(g).forEach(([d,ms])=>{const key=[...new Set(ms.map(m=>m.foodId))].sort().join('|');const c=combos[key]||(combos[key]={n:0,last:'',items:null});c.n++;if(d>c.last){c.last=d;c.items=ms}});
+ const best=Object.values(combos).filter(c=>c.n>=2).sort((a,b)=>b.n-a.n||b.last.localeCompare(a.last))[0];
+ return best?{n:best.n,items:best.items.map(m=>({foodId:m.foodId,grams:+m.grams,serv:m.serv||null,glasses:m.glasses||null}))}:null}
+function usualCard(d){
+ if(d!==today())return '';const slot=defMeal();if(dayMeals(d).some(([,m])=>(m.meal||'otro')===slot))return '';
+ const u=usualFor(slot);if(!u)return '';UI.usual={slot,items:u.items};
+ const tot=u.items.reduce((a,it)=>{const f=S.foods[it.foodId],k=it.grams/100;a.kcal+=f.kcal*k;a.p+=f.p*k;return a},{kcal:0,p:0});
+ return `<section class="card"><div class="row between"><h3>Lo de siempre · ${MEALS[slot]}</h3><span class="small muted">${u.n} veces</span></div>
+  <div class="small">${u.items.map(it=>{const f=S.foods[it.foodId];return esc(f.name)+' <span class="muted num">'+(it.glasses?glassLabel(+it.glasses):it.serv?servLabelF(+it.serv,f):fmt(it.grams)+' '+unitOf(f))+'</span>'}).join(' · ')}</div>
+  <div class="small muted num">${fmt(Math.round(tot.kcal))} kcal · ${fmt(Math.round(tot.p))} g de proteína</div>
+  <div class="row" style="flex-wrap:nowrap"><button class="btn" data-act="usualAdd" data-prev="1" style="flex:1 1 0;min-width:0">Previsualizar</button><button class="btn primary" data-act="usualAdd" style="flex:1.4 1 0;min-width:0">Apuntar</button></div></section>`}
+function usualAdd(prev){const u=UI.usual;if(!u)return;let i=0;u.items.forEach(it=>{const f=S.foods[it.foodId];if(!f)return;const k=it.grams/100;const m={date:today(),foodId:it.foodId,name:f.name,grams:it.grams,unit:unitOf(f),serv:it.serv,glasses:it.glasses,meal:u.slot,kcal:f.kcal*k,p:f.p*k,c:f.c*k,f:f.f*k,sug:foodSug(f)==null?null:foodSug(f)*k,t:Date.now()+i++};if(prev)Prev.add(m);else Store.put('meals',uid('m'),m)});
+ render();toast(prev?'En previsualización':MEALS[u.slot]+' apuntado')}
+
+/* ---------- Tema claro / oscuro ---------- */
+function applyTheme(){const t=S.settings.theme;const r=document.documentElement;if(t==='light'||t==='dark')r.dataset.theme=t;else r.removeAttribute('data-theme');
+ const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(r).getPropertyValue('--bg').trim()||'#F3F1EC'}
+function themeCard(){const t=S.settings.theme||'auto';return `<div class="card"><h3>Apariencia</h3><div class="seg" role="group" aria-label="Tema">${[['auto','Como el móvil'],['light','Claro'],['dark','Oscuro']].map(([k,l])=>`<button data-act="theme" data-v="${k}" aria-pressed="${t===k}">${l}</button>`).join('')}</div></div>`}
 
 Store.init();
 </script>

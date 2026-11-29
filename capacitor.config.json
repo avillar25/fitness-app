@@ -2,5 +2,13 @@
   "appId": "es.alexvillar.fitnessapp",
   "appName": "Fitness App",
   "webDir": "www",
-  "android": { "allowMixedContent": false }
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_notify",
+      "iconColor": "#1F2A44"
+    }
+  }
 }
