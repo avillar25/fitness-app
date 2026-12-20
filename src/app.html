@@ -2475,19 +2475,22 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&UI.sheet)closeSheet
 function impParse(txt){
  const t=String(txt||'');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<=a)return{err:''};
  let j;try{j=JSON.parse(t.slice(a,b+1).replace(/[“”]/g,'"'))}catch(e){return{err:'El texto no está completo. Copia el bloque entero que te he dado en el chat.'}}
- if(!j||!j.fitapp||!Array.isArray(j.items)||!j.items.length)return{err:'Esto no parece un bloque de comidas de Claude.'};
+ if(!j||!j.fitapp||!((Array.isArray(j.items)&&j.items.length)||(Array.isArray(j.foods)&&j.foods.length)))return{err:'Esto no parece un bloque de Claude para la app.'};
+ const mkFood=fd=>{const o={name:String(fd.name||'').trim(),kcal:+fd.kcal||0,p:+fd.p||0,c:+fd.c||0,f:+fd.f||0,sug:fd.sug==null?null:+fd.sug,fib:fd.fib==null?null:+fd.fib,salt:fd.salt==null?null:+fd.salt,portion:+fd.portion>0?+fd.portion:null,unit:fd.unit==='ml'?'ml':'g',tags:Array.isArray(fd.tags)?fd.tags:null,approx:fd.approx!==false,date:today()};if(fd.unitName){o.unitName=String(fd.unitName);if(fd.unitPlural)o.unitPlural=String(fd.unitPlural)}return o};
  const byName={};Object.entries(S.foods).forEach(([id,f])=>{byName[norm(f.name).trim()]=id});
- const items=[];for(const it of j.items){const fd=it.food||{};const name=String(fd.name||it.name||'').trim();if(!name)continue;
+ const items=[];const foods=(j.foods||[]).filter(fd=>fd&&String(fd.name||'').trim()).map(fd=>{const f=mkFood(fd);return{id:byName[norm(f.name).trim()]||null,f}});
+ for(const it of (j.items||[])){const fd=it.food||{};const name=String(fd.name||it.name||'').trim();if(!name)continue;
   const date=/^\d{4}-\d{2}-\d{2}$/.test(it.date||j.date||'')?(it.date||j.date):today();
   const meal=MEALS[it.meal]?it.meal:defMeal();
-  const id=byName[norm(name).trim()]||null;const f=id?S.foods[id]:{name,kcal:+fd.kcal||0,p:+fd.p||0,c:+fd.c||0,f:+fd.f||0,sug:fd.sug==null?null:+fd.sug,fib:fd.fib==null?null:+fd.fib,salt:fd.salt==null?null:+fd.salt,portion:+fd.portion>0?+fd.portion:null,unit:fd.unit==='ml'?'ml':'g',tags:Array.isArray(fd.tags)?fd.tags:null,approx:fd.approx!==false,date:today()};
+  const id=byName[norm(name).trim()]||null;const f=id?S.foods[id]:mkFood(Object.assign({},fd,{name}));
   const serv=+it.serv>0?+it.serv:null;const grams=+it.grams>0?+it.grams:serv&&+f.portion>0?serv*f.portion:0;if(!(grams>0))continue;
   items.push({id,f,date,meal,grams,serv,note:it.note||''})}
- if(!items.length)return{err:'No hay comidas que apuntar en el bloque.'};
- return{items,times:j.times&&typeof j.times==='object'?j.times:{},date:j.date}}
+ if(!items.length&&!foods.length)return{err:'No hay nada que apuntar en el bloque.'};
+ return{items,foods,times:j.times&&typeof j.times==='object'?j.times:{},date:j.date}}
 function renderImport(){const r=impParse(UI.imp);
  let body='';
- if(r.items){const tot=r.items.reduce((a,x)=>{const k=x.grams/100;a.kcal+=x.f.kcal*k;a.p+=x.f.p*k;a.c+=x.f.c*k;a.f+=x.f.f*k;return a},{kcal:0,p:0,c:0,f:0});
+ if(r.items&&!r.items.length&&r.foods.length){body=`<section class="card"><h3>A la despensa</h3><div class="list">${r.foods.map(x=>`<div class="li"><div class="grow"><b>${esc(x.f.name)}</b> <span class="muted small num">${fmt(x.f.kcal)} kcal/100 ${x.f.unit} · P ${fmt(x.f.p)} · H ${fmt(x.f.c)} · G ${fmt(x.f.f)}${x.f.portion?' · '+(x.f.unitName?'1 '+esc(x.f.unitName)+' = ':'ración ')+fmt(x.f.portion)+' '+x.f.unit:''}</span></div><span class="pill ${x.id?'':'good'}">${x.id?'se actualiza':'nuevo'}</span></div>`).join('')}</div><button class="btn primary wide" data-act="impDo">Guardar en la despensa</button></section>`}
+ else if(r.items){const tot=r.items.reduce((a,x)=>{const k=x.grams/100;a.kcal+=x.f.kcal*k;a.p+=x.f.p*k;a.c+=x.f.c*k;a.f+=x.f.f*k;return a},{kcal:0,p:0,c:0,f:0});
   const days=[...new Set(r.items.map(x=>x.date))];
   body=`<section class="card"><div class="row between"><h3>${days.length===1?(days[0]===today()?'Hoy':parseD(days[0]).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})):days.length+' días'}</h3><span class="small muted num">${fmt(Math.round(tot.kcal))} kcal</span></div>
   <div class="small muted num">Proteína ${fmt(Math.round(tot.p))} g · Hidratos ${fmt(Math.round(tot.c))} g · Grasa ${fmt(Math.round(tot.f))} g</div>
@@ -2496,11 +2499,13 @@ function renderImport(){const r=impParse(UI.imp);
   <button class="btn primary wide" data-act="impDo">Apuntar todo</button></section>`}
  else if(r.err)body=`<div class="card small" style="color:var(--bad)">${esc(r.err)}</div>`;
  return `<div class="viewhead"><button class="iconbtn" data-act="closeSheet" aria-label="Volver">${BACK}</button><h2 class="grow">Pegar de Claude</h2></div>
- <div class="small muted">Dile a Claude en el chat lo que has comido. Te devolverá un bloque de texto: cópialo y pégalo aquí.</div>
+ <div class="small muted">Dile a Claude en el chat lo que has comido o qué quieres añadir a la despensa. Te devolverá un bloque de texto: cópialo y pégalo aquí.</div>
  <button class="btn wide" data-act="impPaste">Pegar del portapapeles</button>
  <div class="field"><label for="impTxt">O mantén pulsado aquí y elige Pegar</label><textarea id="impTxt" class="txt" rows="${r.items?3:6}" data-bind="imp" style="font-family:ui-monospace,monospace;font-size:12px">${esc(UI.imp||'')}</textarea></div>
  ${body}`}
 function impDo(prev){const r=impParse(UI.imp);if(!r.items)return;const made={};let i=0;
+ r.foods.forEach(x=>{if(x.id){const old=S.foods[x.id]||{};const o=Object.assign({},old,x.f,{date:old.date||x.f.date});if(old.dbKey)o.dbKey=old.dbKey;if(old.barcode)o.barcode=old.barcode;if(old.tags&&!x.f.tags)o.tags=old.tags;Store.put('foods',x.id,o);made[norm(x.f.name).trim()]=x.id}else{const id=uid('f');made[norm(x.f.name).trim()]=id;Store.put('foods',id,x.f)}});
+ if(!r.items.length){UI.imp='';closeSheet();toast(r.foods.length===1?'Guardado en la despensa: '+r.foods[0].f.name:'Guardados '+r.foods.length+' alimentos en la despensa');return}
  r.items.forEach(x=>{let id=x.id;if(!id){const key=norm(x.f.name).trim();id=made[key];if(!id){id=uid('f');made[key]=id;Store.put('foods',id,Object.assign({},x.f))}}
   const f=x.f,k=x.grams/100;const m={date:x.date,foodId:id,name:f.name,grams:x.grams,unit:unitOf(f),serv:x.serv,glasses:null,meal:x.meal,kcal:f.kcal*k,p:f.p*k,c:f.c*k,f:f.f*k,sug:foodSug(f)==null?null:foodSug(f)*k,t:Date.now()+i++};
   Store.put('meals',uid('m'),m)});

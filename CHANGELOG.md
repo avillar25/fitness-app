@@ -2,6 +2,10 @@
 
 <!-- La versión más nueva arriba. Cambios pequeños: 1.2, 1.3…  Cambios gordos: 2.0 -->
 
+## v2.5 — 20/12/2026
+- «Pegar de Claude» ahora también añade alimentos a la despensa sin apuntarlos como comida (o actualiza uno que ya tengas con el mismo nombre).
+- Los bloques de Claude pueden traer raciones por unidad (rodaja, croqueta, nugget…), igual que las que creas en la app.
+
 ## v2.4 — 29/11/2026
 - Nuevo botón «Pegar de Claude» en Comidas: dile a Claude en el chat lo que has comido, copia el bloque que te devuelve y pégalo. Te enseña el resumen (kcal, proteína, hidratos y grasa) y lo apunta todo de golpe. Usa los alimentos de tu despensa cuando ya los tienes y guarda los nuevos.
 
